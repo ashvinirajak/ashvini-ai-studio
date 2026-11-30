@@ -113,3 +113,13 @@ fetch("https://ashvini-ai-backend.ashvinirajak10.workers.dev/", { method: "GET",
     backendStatus.textContent = "Studio preview mode";
     backendStatus.title = "Backend health check could not be completed.";
   });
+
+
+// Installable/offline shell (same-origin static assets only).
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch(() => {
+      // The website remains fully usable if offline installation is unavailable.
+    });
+  });
+}
