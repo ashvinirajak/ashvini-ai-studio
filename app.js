@@ -200,7 +200,7 @@ videoButton.addEventListener("click", async () => {
   }
 
   const durationText = document.getElementById("video-duration").value;
-  const seconds = (durationText.match(/\\d+/) || ["5"])[0];
+  const seconds = (durationText.match(/\d+/) || ["5"])[0];
   const ratioText = document.getElementById("video-ratio").value;
   const ratio = ratioText.startsWith("9:16") ? "9:16" : ratioText.startsWith("1:1") ? "1:1" : "16:9";
   videoButton.disabled = true;
