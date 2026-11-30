@@ -46,7 +46,12 @@ updateCount();
 function errorMessage(text, fallback) {
   try {
     const data = JSON.parse(text);
-    return data.error || data.message || fallback;
+    const main = data.error || data.message || fallback;
+    const status = data.upstream_status ? " (Agnes HTTP " + data.upstream_status + ")" : "";
+    const detail = typeof data.details === "string" && data.details.trim()
+      ? " — " + data.details.trim().slice(0, 700)
+      : "";
+    return main + status + detail;
   } catch {
     return text && text.length < 300 ? text : fallback;
   }
