@@ -59,15 +59,17 @@
           <div class="tool-panel active" id="panel-voice">
             <label for="voice-text">Aap kya bulwana chahte hain?</label><textarea id="voice-text" maxlength="5000" placeholder="Yahan apna Hindi ya English text likhein...">Namaste! Ashvini AI Studio mein aapka swagat hai. Apne ideas ko awaaz dein.</textarea>
             <div class="field-meta"><span>Hindi aur English supported by browser preview</span><span id="char-count">89 / 5000</span></div>
-            <div class="field-row"><div class="field-group"><label for="voice-select">Preview voice</label><select id="voice-select"><option value="hi-IN">Hindi (India)</option><option value="en-IN">English (India)</option></select></div><div class="field-group"><label for="voice-rate">Speaking speed</label><select id="voice-rate"><option value="1">Normal</option><option value="0.85">Slow</option><option value="1.15">Fast</option></select></div></div>
-            <div class="action-row"><button class="primary-btn" id="voice-preview">▶ Preview voice</button><button class="secondary-btn" id="voice-stop">Stop</button></div>
-            <p class="inline-note" id="voice-note">Browser voice preview is available. MP3 export will appear after the secure voice API is connected.</p>
+            <div class="field-row"><div class="field-group"><label for="voice-select">Preview voice</label><select id="voice-select"><option value="lkwlapu6ab">Priya — Hindi Female (Warm)</option><option value="mrqlb7inbd">Anchal — Hindi Female (Calm)</option><option value="6p4c9frjvy">Pinki — Hindi Female (Narration)</option><option value="72ly9crx9v">Shlok — Hindi Male</option><option value="4w1m9lj090">Amit — Hindi Male</option><option value="fzkgyspl1c">Golu — Hindi Male (Energetic)</option></select></div><div class="field-group"><label for="voice-rate">Speaking speed</label><select id="voice-rate"><option value="1">Normal</option><option value="0.85">Slow</option><option value="1.15">Fast</option></select></div></div>
+            <div class="action-row"><button class="primary-btn" id="voice-preview">♫ Generate MP3</button><button class="secondary-btn" id="voice-stop">Stop preview</button></div>
+            <audio id="voice-audio" controls hidden style="width:100%;margin-top:16px"></audio><a id="voice-download" class="text-btn" hidden download="ashvini-voice.mp3" style="display:inline-block;margin-top:12px">⬇ Download MP3</a>
+            <p class="inline-note" id="voice-note">Generate natural Hindi voice and download the MP3. Browser preview is also available.</p>
           </div>
           <div class="tool-panel" id="panel-image">
             <label for="image-prompt">Describe the image you imagine</label><textarea id="image-prompt" placeholder="Example: A majestic Indian palace at golden hour, cinematic lighting..."></textarea>
             <div class="field-row"><div class="field-group"><label for="image-ratio">Aspect ratio</label><select id="image-ratio"><option>1:1 Square</option><option>16:9 Landscape</option><option>9:16 Portrait</option></select></div><div class="field-group"><label for="image-style">Visual style</label><select id="image-style"><option>Cinematic</option><option>Photorealistic</option><option>Illustration</option><option>3D render</option></select></div></div>
-            <button class="primary-btn disabled-action" type="button" id="image-generate" disabled>✦ AI Image coming soon</button>
-            <p class="inline-note">AI Image provider abhi connect nahi hai. Provider connect hone ke baad yahin se image generate aur download kar sakenge.</p>
+            <button class="primary-btn" type="button" id="image-generate">✦ Generate AI Image</button>
+            <div id="image-result" hidden style="margin-top:18px"><img id="generated-image" alt="Generated AI artwork" style="display:block;max-width:100%;max-height:520px;border-radius:12px;border:1px solid #ffffff20"><a id="image-download" class="text-btn" download="ashvini-ai-image.jpg" style="display:inline-block;margin-top:12px">⬇ Download image</a></div>
+            <p class="inline-note" id="image-note">FLUX image generation uses your Cloudflare Workers AI binding. Generation may consume Workers AI usage.</p>
           </div>
           <div class="tool-panel" id="panel-video">
             <label for="video-prompt">Describe your video scene</label><textarea id="video-prompt" placeholder="Example: A cinematic drone shot over the Narmada river at sunrise..."></textarea>
