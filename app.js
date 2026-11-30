@@ -1,5 +1,6 @@
 "use strict";
 
+const API_BASE = "https://ashvini-ai-backend.ashvinirajak10.workers.dev";
 const tabs = [...document.querySelectorAll(".tool-tab")];
 const panels = [...document.querySelectorAll(".tool-panel")];
 const titles = {
@@ -25,12 +26,16 @@ document.querySelectorAll("[data-jump]").forEach(link => {
   link.addEventListener("click", () => selectTool(link.dataset.jump));
 });
 
+// Text to Voice — secure MP3 generation through the Cloudflare Worker.
 const voiceText = document.getElementById("voice-text");
 const charCount = document.getElementById("char-count");
 const voiceNote = document.getElementById("voice-note");
 const voiceSelect = document.getElementById("voice-select");
 const voiceRate = document.getElementById("voice-rate");
-let availableVoices = [];
+const voiceAudio = document.getElementById("voice-audio");
+const voiceDownload = document.getElementById("voice-download");
+const voiceButton = document.getElementById("voice-preview");
+let voiceObjectUrl = null;
 
 function updateCount() {
   charCount.textContent = voiceText.value.length + " / 5000";
@@ -38,52 +43,143 @@ function updateCount() {
 voiceText.addEventListener("input", updateCount);
 updateCount();
 
-function loadVoices() {
-  if (!("speechSynthesis" in window)) return;
-  availableVoices = window.speechSynthesis.getVoices();
-  const preferred = voiceSelect.value;
-  const matches = availableVoices.filter(v =>
-    v.lang.toLowerCase().startsWith(preferred.toLowerCase().slice(0, 2))
-  );
-  if (matches.length) {
-    voiceSelect.dataset.voiceCount = String(matches.length);
+function errorMessage(text, fallback) {
+  try {
+    const data = JSON.parse(text);
+    return data.error || data.message || fallback;
+  } catch {
+    return text && text.length < 300 ? text : fallback;
   }
 }
-if ("speechSynthesis" in window) {
-  loadVoices();
-  window.speechSynthesis.addEventListener?.("voiceschanged", loadVoices);
-}
 
-document.getElementById("voice-preview").addEventListener("click", () => {
-  const value = voiceText.value.trim();
-  if (!value) {
-    voiceNote.textContent = "Pehle preview ke liye kuch text likhein.";
+voiceButton.addEventListener("click", async () => {
+  const text = voiceText.value.trim();
+  if (!text) {
+    voiceNote.textContent = "Pehle text likhein.";
     voiceText.focus();
     return;
   }
-  if (!("speechSynthesis" in window)) {
-    voiceNote.textContent = "Is browser mein voice preview supported nahi hai. Updated Chrome ya Edge try karein.";
+  if (text.length > 5000) {
+    voiceNote.textContent = "Text 5000 characters se chhota hona chahiye.";
     return;
   }
-  window.speechSynthesis.cancel();
-  const utterance = new SpeechSynthesisUtterance(value);
-  utterance.lang = voiceSelect.value;
-  utterance.rate = Number(voiceRate.value) || 1;
-  const language = voiceSelect.value.slice(0, 2).toLowerCase();
-  const voice = availableVoices.find(item => item.lang.toLowerCase() === voiceSelect.value.toLowerCase())
-    || availableVoices.find(item => item.lang.toLowerCase().startsWith(language));
-  if (voice) utterance.voice = voice;
-  utterance.onstart = () => { voiceNote.textContent = "Voice preview chal raha hai. Yeh browser ki awaaz hai, MP3 export nahi."; };
-  utterance.onend = () => { voiceNote.textContent = "Preview complete. MP3 download secure voice service connect hone ke baad available hoga."; };
-  utterance.onerror = () => { voiceNote.textContent = "Voice preview start nahi ho paya. Browser audio permissions check karein."; };
-  window.speechSynthesis.speak(utterance);
+
+  voiceButton.disabled = true;
+  voiceButton.textContent = "Generating MP3…";
+  voiceNote.textContent = "Aapki Hindi voice taiyaar ho rahi hai. Kripya wait karein.";
+  voiceDownload.hidden = true;
+  voiceAudio.hidden = true;
+
+  try {
+    const response = await fetch(API_BASE + "/api/tts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        text,
+        voice_id: voiceSelect.value,
+        speed: Number(voiceRate.value) || 1
+      })
+    });
+
+    if (!response.ok) {
+      const detail = await response.text();
+      throw new Error(errorMessage(detail, "Voice API error (" + response.status + ")"));
+    }
+    const contentType = response.headers.get("Content-Type") || "";
+    if (!contentType.includes("audio/")) {
+      const detail = await response.text();
+      throw new Error(errorMessage(detail, "API ne MP3 audio return nahi kiya."));
+    }
+
+    const blob = await response.blob();
+    if (!blob.size) throw new Error("MP3 file empty hai. Dobara try karein.");
+    if (voiceObjectUrl) URL.revokeObjectURL(voiceObjectUrl);
+    voiceObjectUrl = URL.createObjectURL(blob);
+    voiceAudio.src = voiceObjectUrl;
+    voiceAudio.hidden = false;
+    voiceDownload.href = voiceObjectUrl;
+    voiceDownload.hidden = false;
+    voiceNote.textContent = "MP3 taiyaar hai! Aap yahin sun sakte hain ya download kar sakte hain.";
+    voiceAudio.play().catch(() => {});
+  } catch (error) {
+    console.error("TTS_ERROR", error);
+    voiceNote.textContent = error.message || "Voice generate nahi ho payi. Backend CORS/API settings check karein.";
+  } finally {
+    voiceButton.disabled = false;
+    voiceButton.textContent = "♫ Generate MP3";
+  }
 });
 
 document.getElementById("voice-stop").addEventListener("click", () => {
+  voiceAudio.pause();
+  voiceAudio.currentTime = 0;
   if ("speechSynthesis" in window) window.speechSynthesis.cancel();
-  voiceNote.textContent = "Voice preview stop kar diya gaya.";
+  voiceNote.textContent = "Audio preview stop kar diya gaya.";
 });
 
+// AI Image — prompt is sent to the Cloudflare Workers AI FLUX endpoint.
+const imagePrompt = document.getElementById("image-prompt");
+const imageButton = document.getElementById("image-generate");
+const imageNote = document.getElementById("image-note");
+const imageResult = document.getElementById("image-result");
+const generatedImage = document.getElementById("generated-image");
+const imageDownload = document.getElementById("image-download");
+let imageObjectUrl = null;
+
+imageButton.addEventListener("click", async () => {
+  const prompt = imagePrompt.value.trim();
+  if (!prompt) {
+    imageNote.textContent = "Pehle image ka prompt likhein.";
+    imagePrompt.focus();
+    return;
+  }
+  if (prompt.length > 2048) {
+    imageNote.textContent = "Prompt 2048 characters se chhota hona chahiye.";
+    return;
+  }
+
+  const style = document.getElementById("image-style").value;
+  const ratio = document.getElementById("image-ratio").value;
+  const fullPrompt = prompt + ". Visual style: " + style + ". Aspect ratio preference: " + ratio + ".";
+  imageButton.disabled = true;
+  imageButton.textContent = "Creating image…";
+  imageNote.textContent = "AI image generate ho rahi hai. Ismein kuch samay lag sakta hai.";
+  imageResult.hidden = true;
+
+  try {
+    const response = await fetch(API_BASE + "/api/image", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ prompt: fullPrompt })
+    });
+    if (!response.ok) {
+      const detail = await response.text();
+      throw new Error(errorMessage(detail, "Image API error (" + response.status + ")"));
+    }
+    const contentType = response.headers.get("Content-Type") || "";
+    if (!contentType.startsWith("image/")) {
+      const detail = await response.text();
+      throw new Error(errorMessage(detail, "API ne image file return nahi ki."));
+    }
+    const blob = await response.blob();
+    if (!blob.size) throw new Error("Generated image empty hai. Dobara try karein.");
+    if (imageObjectUrl) URL.revokeObjectURL(imageObjectUrl);
+    imageObjectUrl = URL.createObjectURL(blob);
+    generatedImage.src = imageObjectUrl;
+    imageDownload.href = imageObjectUrl;
+    imageDownload.download = "ashvini-ai-image." + (contentType.includes("png") ? "png" : "jpg");
+    imageResult.hidden = false;
+    imageNote.textContent = "Image ready! Preview karein ya download karein.";
+  } catch (error) {
+    console.error("IMAGE_ERROR", error);
+    imageNote.textContent = error.message || "Image generate nahi ho payi. Workers AI binding aur CORS check karein.";
+  } finally {
+    imageButton.disabled = false;
+    imageButton.textContent = "✦ Generate AI Image";
+  }
+});
+
+// Mobile navigation.
 const menuButton = document.querySelector(".menu-toggle");
 menuButton.addEventListener("click", () => {
   const nav = document.querySelector(".main-nav");
@@ -99,27 +195,25 @@ document.querySelectorAll(".main-nav a").forEach(link => {
 
 document.getElementById("year").textContent = new Date().getFullYear();
 
+// Check the explicit health endpoint; this does not imply generators are funded/ready.
 const backendStatus = document.getElementById("backend-status");
-fetch("https://ashvini-ai-backend.ashvinirajak10.workers.dev/", { method: "GET", cache: "no-store" })
+fetch(API_BASE + "/health", { method: "GET", cache: "no-store" })
   .then(response => {
     if (!response.ok) throw new Error("Backend unavailable");
     return response.json();
   })
   .then(data => {
     backendStatus.textContent = data.status || "Backend reachable";
-    backendStatus.title = "Backend health check successful; generator APIs are separate.";
+    backendStatus.title = "Worker health route responded. Generator APIs are checked when used.";
   })
   .catch(() => {
     backendStatus.textContent = "Studio preview mode";
     backendStatus.title = "Backend health check could not be completed.";
   });
 
-
 // Installable/offline shell (same-origin static assets only).
 if ("serviceWorker" in navigator && location.protocol === "https:") {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js").catch(() => {
-      // The website remains fully usable if offline installation is unavailable.
-    });
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
   });
 }
