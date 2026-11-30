@@ -263,7 +263,7 @@ videoButton.addEventListener("click", async () => {
 });
 
 function showGeneratedVideo(url) {
-  if (!/^https:\\/\\//i.test(url)) throw new Error("Video API ne secure HTTPS link nahi diya.");
+  if (!url.startsWith("https://")) throw new Error("Video API ne secure HTTPS link nahi diya.");
   generatedVideo.src = url;
   videoDownload.href = url;
   videoResult.hidden = false;
