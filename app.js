@@ -221,7 +221,20 @@ videoButton.addEventListener("click", async () => {
     });
     const createText = await createResponse.text();
     if (!createResponse.ok) {
-      throw new Error(errorMessage(createText, "Video API error (" + createResponse.status + ")"));
+      const primaryError = errorMessage(createText, "Video API error (" + createResponse.status + ")");
+      // Free fallback: public Hugging Face LTX-Video ZeroGPU Space.
+      // This is a shared community service and may queue or be unavailable.
+      if (/429|1015|rate.?limit|queue|503/i.test(primaryError) || createResponse.status === 502) {
+        videoNote.textContent = "Agnes busy hai. Ab free Hugging Face LTX Video engine try ho raha hai…";
+        try {
+          const fallbackUrl = await generateHuggingFaceVideo(prompt, Number(seconds), ratio);
+          showGeneratedVideo(fallbackUrl);
+          return;
+        } catch (fallbackError) {
+          throw new Error(primaryError + " | Free backup engine: " + (fallbackError.message || "temporarily unavailable"));
+        }
+      }
+      throw new Error(primaryError);
     }
     let created;
     try { created = JSON.parse(createText); } catch { throw new Error("Video API ne valid JSON response nahi diya."); }
@@ -266,6 +279,61 @@ videoButton.addEventListener("click", async () => {
     videoButton.textContent = "▶ Generate free AI Video";
   }
 });
+
+async function generateHuggingFaceVideo(prompt, seconds, ratio) {
+  const base = "https://lightricks-ltx-video-distilled.hf.space";
+  const width = ratio === "9:16" ? 512 : 704;
+  const height = ratio === "9:16" ? 704 : ratio === "1:1" ? 640 : 512;
+  const duration = Math.max(0.3, Math.min(Number(seconds) || 4, 8.5));
+  const submit = await fetch(base + "/gradio_api/call/text_to_video", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      data: [
+        prompt,
+        "worst quality, blurry, distorted, watermark",
+        "",
+        "",
+        height,
+        width,
+        "text-to-video",
+        duration,
+        9,
+        42,
+        true,
+        1,
+        true
+      ]
+    })
+  });
+  if (!submit.ok) throw new Error("Hugging Face submit HTTP " + submit.status + ". Space may be busy or paused.");
+  const job = await submit.json();
+  if (!job.event_id) throw new Error("Hugging Face did not return a job ID.");
+  videoNote.textContent = "Free backup engine video render kar raha hai. Queue ke hisaab se kuch minute lag sakte hain…";
+  const result = await fetch(base + "/gradio_api/call/text_to_video/" + encodeURIComponent(job.event_id), {
+    method: "GET",
+    headers: { "Accept": "text/event-stream" },
+    cache: "no-store",
+    signal: AbortSignal.timeout(300000)
+  });
+  if (!result.ok) throw new Error("Hugging Face result HTTP " + result.status + ".");
+  const raw = await result.text();
+  const blocks = raw.split("\\n\\n").filter(Boolean).reverse();
+  for (const block of blocks) {
+    const event = block.match(/^event:\\s*(\\S+)/m);
+    const data = block.match(/^data:\\s*(.+)$/m);
+    if (!event || !data) continue;
+    if (event[1] === "error") throw new Error("LTX model: " + data[1].slice(0, 300));
+    if (event[1] === "complete") {
+      const payload = JSON.parse(data[1]);
+      const video = Array.isArray(payload) ? payload[0] : payload;
+      const url = video?.video?.url || video?.url || video?.video_url;
+      if (typeof url === "string" && url.startsWith("https://")) return url;
+      throw new Error("LTX Space completed but returned no video URL.");
+    }
+  }
+  throw new Error("LTX Space timed out or returned no completed video.");
+}
 
 function showGeneratedVideo(url) {
   if (!url.startsWith("https://")) throw new Error("Video API ne secure HTTPS link nahi diya.");
