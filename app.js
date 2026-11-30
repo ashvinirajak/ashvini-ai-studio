@@ -318,7 +318,7 @@ async function generateHuggingFaceVideo(prompt, seconds, ratio) {
   });
   if (!result.ok) throw new Error("Hugging Face result HTTP " + result.status + ".");
   const raw = await result.text();
-  const blocks = raw.split("\\n\\n").filter(Boolean).reverse();
+  const blocks = raw.split(/\r?\n\r?\n/).filter(Boolean).reverse();
   for (const block of blocks) {
     const event = block.match(/^event:\\s*(\\S+)/m);
     const data = block.match(/^data:\\s*(.+)$/m);
