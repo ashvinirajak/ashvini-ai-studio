@@ -179,6 +179,97 @@ imageButton.addEventListener("click", async () => {
   }
 });
 
+// AI Video — submit to the secure Worker, then poll its status endpoint.
+const videoPrompt = document.getElementById("video-prompt");
+const videoButton = document.getElementById("video-generate");
+const videoNote = document.getElementById("video-note");
+const videoResult = document.getElementById("video-result");
+const generatedVideo = document.getElementById("generated-video");
+const videoDownload = document.getElementById("video-download");
+
+videoButton.addEventListener("click", async () => {
+  const prompt = videoPrompt.value.trim();
+  if (!prompt) {
+    videoNote.textContent = "Pehle video ka prompt likhein.";
+    videoPrompt.focus();
+    return;
+  }
+  if (prompt.length > 2000) {
+    videoNote.textContent = "Prompt 2000 characters se chhota hona chahiye.";
+    return;
+  }
+
+  const durationText = document.getElementById("video-duration").value;
+  const seconds = (durationText.match(/\\d+/) || ["5"])[0];
+  const ratioText = document.getElementById("video-ratio").value;
+  const ratio = ratioText.startsWith("9:16") ? "9:16" : ratioText.startsWith("1:1") ? "1:1" : "16:9";
+  videoButton.disabled = true;
+  videoButton.textContent = "Submitting video…";
+  videoNote.textContent = "Free AI video request bheji ja rahi hai. Queue ke karan kuch minute lag sakte hain.";
+  videoResult.hidden = true;
+
+  try {
+    const createResponse = await fetch(API_BASE + "/api/video/create", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ prompt, seconds, ratio, aspect_ratio: ratio, model: "agnes-video-2.5-flash" })
+    });
+    const createText = await createResponse.text();
+    if (!createResponse.ok) {
+      throw new Error(errorMessage(createText, "Video API error (" + createResponse.status + ")"));
+    }
+    let created;
+    try { created = JSON.parse(createText); } catch { throw new Error("Video API ne valid JSON response nahi diya."); }
+    const videoId = created.video_id || created.task_id || created.id || created.data?.video_id || created.data?.task_id;
+    if (!videoId) {
+      if (created.video_url || created.url) {
+        showGeneratedVideo(created.video_url || created.url);
+        return;
+      }
+      throw new Error(created.error || created.message || "Video task ID nahi mila. Worker response format check karna hoga.");
+    }
+
+    videoNote.textContent = "Video render ho raha hai… Kripya tab khula rakhein.";
+    let completed = false;
+    for (let attempt = 0; attempt < 48; attempt++) {
+      await new Promise(resolve => setTimeout(resolve, 15000));
+      const statusResponse = await fetch(API_BASE + "/api/video/status?video_id=" + encodeURIComponent(videoId), { cache: "no-store" });
+      const statusText = await statusResponse.text();
+      if (!statusResponse.ok) throw new Error(errorMessage(statusText, "Video status error (" + statusResponse.status + ")"));
+      let statusData;
+      try { statusData = JSON.parse(statusText); } catch { throw new Error("Video status response valid JSON nahi hai."); }
+      const state = String(statusData.status || statusData.state || "").toLowerCase();
+      const url = statusData.video_url || statusData.url || statusData.output?.url || statusData.data?.video_url;
+      if (url && (state === "completed" || state === "success" || state === "succeeded" || !state)) {
+        showGeneratedVideo(url);
+        completed = true;
+        break;
+      }
+      if (["failed", "error", "cancelled"].includes(state)) {
+        throw new Error(statusData.error || statusData.message || "Video generation fail ho gayi.");
+      }
+      const progress = statusData.progress;
+      videoNote.textContent = "Video render ho raha hai…" + (progress != null ? " " + progress + "%" : " Queue mein hai / processing.");
+    }
+    if (!completed) throw new Error("Video abhi complete nahi hua. Kuch der baad dobara status check karein.");
+  } catch (error) {
+    console.error("VIDEO_ERROR", error);
+    const msg = error.message || "Video generate nahi ho payi.";
+    videoNote.textContent = msg + ( /429|1015|queue|503/i.test(msg) ? " Free server busy hai; thodi der baad retry karein. Koi paid model enable nahi kiya gaya." : "");
+  } finally {
+    videoButton.disabled = false;
+    videoButton.textContent = "▶ Generate free AI Video";
+  }
+});
+
+function showGeneratedVideo(url) {
+  if (!/^https:\\/\\//i.test(url)) throw new Error("Video API ne secure HTTPS link nahi diya.");
+  generatedVideo.src = url;
+  videoDownload.href = url;
+  videoResult.hidden = false;
+  videoNote.textContent = "Video ready! Preview karein ya download karein.";
+}
+
 // Mobile navigation.
 const menuButton = document.querySelector(".menu-toggle");
 menuButton.addEventListener("click", () => {
