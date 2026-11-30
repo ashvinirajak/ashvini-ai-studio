@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="hi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10111b">
+  <meta name="description" content="Ashvini AI Studio — Hindi voice, AI image and AI video creation studio.">
+  <title>Ashvini AI Studio — Create without limits</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="ambient ambient-one"></div><div class="ambient ambient-two"></div>
+  <header class="topbar">
+    <a class="brand" href="#"><span class="brand-mark">✦</span><span>Ashvini <b>AI Studio</b><small>CREATE • IMAGINE • PUBLISH</small></span></a>
+    <nav class="main-nav" aria-label="Main navigation">
+      <a class="nav-link active" href="#home">Home</a><a class="nav-link" href="#studio">AI Studio</a><a class="nav-link" href="#services">Services</a>
+    </nav>
+    <a class="top-cta" href="#studio">Start creating <span>↗</span></a>
+    <button class="menu-toggle" aria-label="Toggle menu" aria-expanded="false">☰</button>
+  </header>
+  <main>
+    <section class="hero" id="home">
+      <div class="hero-copy">
+        <div class="eyebrow"><span class="live-dot"></span> YOUR CREATIVE AI WORKSPACE</div>
+        <h1>Ideas ko do<br><span class="gradient-text">AI ki udaan.</span></h1>
+        <p class="hero-desc">Hindi voiceovers, stunning images aur cinematic videos — apne creative ideas ko ek hi jagah se shape dein.</p>
+        <div class="hero-actions"><a class="primary-btn" href="#studio">Explore AI Studio <span>→</span></a><a class="text-btn" href="#services">Explore services ↓</a></div>
+        <div class="trust-line"><span class="avatar-stack"><i>A</i><i>✦</i><i>AI</i></span><span>Made for creators, storytellers & dreamers</span></div>
+      </div>
+      <div class="hero-art" aria-label="Creative AI studio preview">
+        <div class="orbit orbit-a"></div><div class="orbit orbit-b"></div>
+        <div class="art-core"><div class="core-spark">✦</div><div class="core-title">CREATE<br><em>ANYTHING</em></div><div class="core-sub">YOUR IDEAS, AMPLIFIED</div></div>
+        <div class="float-card voice-float"><span class="float-icon">♫</span><span><b>Hindi Voice</b><small>Words into voice</small></span><span class="wave"><i></i><i></i><i></i><i></i><i></i><i></i></span></div>
+        <div class="float-card image-float"><span class="float-icon">▧</span><span><b>AI Visuals</b><small>Imagine it. Create it.</small></span></div>
+        <div class="float-card video-float"><span class="float-icon">▶</span><span><b>AI Motion</b><small>Stories in motion</small></span></div>
+      </div>
+    </section>
+    <section class="studio-section" id="studio">
+      <div class="section-heading"><div><div class="eyebrow">THE CREATION SPACE</div><h2>Your studio. <span class="gradient-text">Your rules.</span></h2><p>Ek service chunein aur apna next idea taiyaar karein.</p></div><div class="status-pill"><span class="live-dot"></span><span id="backend-status">Checking studio...</span></div></div>
+      <div class="studio-shell">
+        <aside class="studio-sidebar"><div class="sidebar-label">CREATE WITH AI</div>
+          <button class="tool-tab selected" data-tool="voice"><span>♫</span><span><b>Text to Voice</b><small>Hindi AI voice studio</small></span><span class="tab-arrow">›</span></button>
+          <button class="tool-tab" data-tool="image"><span>▧</span><span><b>AI Image</b><small>Turn prompts into art</small></span><span class="tab-arrow">›</span></button>
+          <button class="tool-tab" data-tool="video"><span>▶</span><span><b>AI Video</b><small>Bring stories to life</small></span><span class="tab-arrow">›</span></button>
+          <div class="sidebar-note"><span>✦</span><b>More tools coming</b><small>Your creative toolkit will keep growing.</small></div>
+        </aside>
+        <div class="workspace">
+          <div class="workspace-top"><div><span class="workspace-kicker">AI WORKSPACE / <span id="tool-label">VOICE</span></span><h3 id="workspace-title">Text to Voice</h3></div><span class="beta-tag">STUDIO PREVIEW</span></div>
+          <div class="tool-panel active" id="panel-voice">
+            <label for="voice-text">Aap kya bulwana chahte hain?</label><textarea id="voice-text" maxlength="5000" placeholder="Yahan apna Hindi ya English text likhein...">Namaste! Ashvini AI Studio mein aapka swagat hai. Apne ideas ko awaaz dein.</textarea>
+            <div class="field-meta"><span>Hindi aur English supported by browser preview</span><span id="char-count">89 / 5000</span></div>
+            <div class="field-row"><div class="field-group"><label for="voice-select">Preview voice</label><select id="voice-select"><option value="hi-IN">Hindi (India)</option><option value="en-IN">English (India)</option></select></div><div class="field-group"><label for="voice-rate">Speaking speed</label><select id="voice-rate"><option value="1">Normal</option><option value="0.85">Slow</option><option value="1.15">Fast</option></select></div></div>
+            <div class="action-row"><button class="primary-btn" id="voice-preview">▶ Preview voice</button><button class="secondary-btn" id="voice-stop">Stop</button></div>
+            <p class="inline-note" id="voice-note">Browser voice preview is available. MP3 export will appear after the secure voice API is connected.</p>
+          </div>
+          <div class="tool-panel" id="panel-image">
+            <label for="image-prompt">Describe the image you imagine</label><textarea id="image-prompt" placeholder="Example: A majestic Indian palace at golden hour, cinematic lighting..."></textarea>
+            <div class="field-row"><div class="field-group"><label for="image-ratio">Aspect ratio</label><select id="image-ratio"><option>1:1 Square</option><option>16:9 Landscape</option><option>9:16 Portrait</option></select></div><div class="field-group"><label for="image-style">Visual style</label><select id="image-style"><option>Cinematic</option><option>Photorealistic</option><option>Illustration</option><option>3D render</option></select></div></div>
+            <button class="primary-btn disabled-action" type="button" id="image-generate">✦ Generate image</button>
+            <p class="inline-note">Image generation will be enabled after the secure image endpoint is connected. Your API keys will stay on the server.</p>
+          </div>
+          <div class="tool-panel" id="panel-video">
+            <label for="video-prompt">Describe your video scene</label><textarea id="video-prompt" placeholder="Example: A cinematic drone shot over the Narmada river at sunrise..."></textarea>
+            <div class="field-row"><div class="field-group"><label for="video-ratio">Video format</label><select id="video-ratio"><option>9:16 Shorts / Reels</option><option>16:9 YouTube</option><option>1:1 Square</option></select></div><div class="field-group"><label for="video-duration">Duration</label><select id="video-duration"><option>4 seconds</option><option>5 seconds</option><option>10 seconds</option></select></div></div>
+            <button class="primary-btn disabled-action" type="button" id="video-generate">▶ Generate video</button>
+            <p class="inline-note">Video generation is currently awaiting a working provider plan and secure API connection.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="services-section" id="services"><div class="section-heading"><div><div class="eyebrow">ONE STUDIO, MANY POSSIBILITIES</div><h2>Everything starts with <span class="gradient-text">an idea.</span></h2></div></div>
+      <div class="service-grid">
+        <article class="service-card voice-card"><div class="service-icon">♫</div><div class="service-tag">VOICE & AUDIO</div><h3>Text to Voice</h3><p>Apne scripts ko natural-sounding Hindi voice preview mein badlein.</p><a href="#studio" data-jump="voice">Open voice studio ↗</a><div class="card-decoration sound-bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></article>
+        <article class="service-card image-card"><div class="service-icon">▧</div><div class="service-tag">ART & DESIGN</div><h3>AI Image</h3><p>Prompts se thumbnails, concepts aur creative visuals banane ka workspace.</p><a href="#studio" data-jump="image">Open image studio ↗</a><div class="card-decoration image-orb"></div></article>
+        <article class="service-card video-card"><div class="service-icon">▶</div><div class="service-tag">VIDEO & MOTION</div><h3>AI Video</h3><p>Short-form aur cinematic video ideas ke liye dedicated creation space.</p><a href="#studio" data-jump="video">Open video studio ↗</a><div class="card-decoration play-orb">▶</div></article>
+      </div>
+    </section>
+    <section class="bottom-banner"><div><div class="eyebrow">BUILT FOR YOUR NEXT BIG IDEA</div><h2>Create something <span class="gradient-text">incredible.</span></h2><p>Ashvini AI Studio — a growing home for AI-powered creativity.</p></div><a class="primary-btn" href="#studio">Enter the studio ↗</a></section>
+  </main>
+  <footer><a class="brand footer-brand" href="#"><span class="brand-mark">✦</span><span>Ashvini <b>AI Studio</b><small>CREATE • IMAGINE • PUBLISH</small></span></a><span>© <span id="year"></span> Ashvini AI Studio. Made for creators.</span><a href="#home">Back to top ↑</a></footer>
+  <script src="app.js"></script>
+</body>
+</html>
