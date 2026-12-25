@@ -15,6 +15,9 @@
   const thumbnailLink = $("free-video-thumbnail");
   const scheduleInput = $("free-video-schedule");
   const scheduleButton = $("free-video-reminder");
+  const imageButton = $("free-video-generate-images");
+  const API_BASE = "https://ashvini-ai-backend.ashvinirajak10.workers.dev";
+  const sceneImages = new Map();
   let scenes = [];
   let renderUrl = null;
   let audioUrl = null;
@@ -54,6 +57,14 @@
     gradient.addColorStop(1, "#111d36");
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, w, h);
+    const sceneImage = sceneImages.get(index);
+    if (sceneImage && sceneImage.complete) {
+      const scale = Math.max(w / sceneImage.width, h / sceneImage.height);
+      const iw = sceneImage.width * scale, ih = sceneImage.height * scale;
+      ctx.drawImage(sceneImage, (w - iw) / 2, (h - ih) / 2, iw, ih);
+      ctx.fillStyle = "rgba(8, 10, 25, .58)";
+      ctx.fillRect(0, 0, w, h);
+    }
     ctx.globalAlpha = .13;
     for (let i = 0; i < 18; i++) {
       ctx.beginPath();
@@ -127,6 +138,51 @@
         else preview.textContent = "Preview पूरा";
       };
       next();
+    }
+  });
+
+
+  imageButton.addEventListener("click", async () => {
+    showScenes();
+    if (!scenes.length) return;
+    const count = Math.min(scenes.length, 6);
+    imageButton.disabled = true;
+    imageButton.textContent = "AI Images बन रही हैं…";
+    try {
+      for (let i = 0; i < count; i++) {
+        note.textContent = "AI दृश्य तैयार हो रहा है: " + (i + 1) + " / " + count;
+        const prompt = "Create a cinematic, photorealistic documentary still for a Hindi Indian knowledge video. Scene concept: " +
+          scenes[i].slice(0, 650) +
+          ". Realistic Indian environment, rich natural lighting, professional documentary photography, detailed composition, no text, no letters, no logos, no watermark.";
+        const response = await fetch(API_BASE + "/api/image", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ prompt })
+        });
+        if (!response.ok) {
+          const detail = await response.text();
+          let message = "Image API HTTP " + response.status;
+          try { message = JSON.parse(detail).error || message; } catch {}
+          throw new Error(message);
+        }
+        const blob = await response.blob();
+        if (!blob.type.startsWith("image/") || !blob.size) throw new Error("AI ने valid image नहीं लौटाई।");
+        const objectUrl = URL.createObjectURL(blob);
+        const image = new Image();
+        image.src = objectUrl;
+        await image.decode();
+        const previous = sceneImages.get(i);
+        if (previous && previous.dataset.objectUrl) URL.revokeObjectURL(previous.dataset.objectUrl);
+        image.dataset.objectUrl = objectUrl;
+        sceneImages.set(i, image);
+      }
+      drawScene(scenes[0], 0, scenes.length, titleInput.value.trim());
+      note.textContent = count + " AI दृश्य तैयार! अब Preview या Render करें। अधिक scenes के लिए दोबारा AI Images चलाएँ।";
+    } catch (error) {
+      note.textContent = "AI image नहीं बन पाई: " + (error.message || "Backend/usage limit जाँचें।");
+    } finally {
+      imageButton.disabled = false;
+      imageButton.textContent = "✦ AI दृश्य Images बनाएं (अधिकतम 6)";
     }
   });
 
