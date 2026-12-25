@@ -6,7 +6,8 @@ const panels = [...document.querySelectorAll(".tool-panel")];
 const titles = {
   voice: ["Text to Voice", "VOICE"],
   image: ["AI Image Generator", "IMAGE"],
-  video: ["AI Video Generator", "VIDEO"]
+  video: ["AI Video Generator", "VIDEO"],
+  freevideo: ["Free Video Studio", "FREE VIDEO"]
 };
 
 function selectTool(name) {
