@@ -1,60 +1,41 @@
 # ✨ Ashvini AI Studio
 
-A responsive Hindi-first creative workspace for voice generation, AI image creation and AI video workflows.
+A responsive Hindi-first creative workspace for voice, images and creator video workflows.
 
-## Current public release
+## Free Video Studio (new)
 
-- Responsive landing page and studio navigation.
-- Text to Voice interface connected to the SonexLabs MP3 endpoint (`POST /api/tts`) with six Hindi voice choices, audio preview and MP3 download.
-- AI Image interface connected to the Cloudflare Workers AI FLUX.1 schnell endpoint (`POST /api/image`) with image preview and download.
-- AI Video workspace remains safely disabled until the Agnes account has an active plan/balance and its full create/status/download flow is verified.
-- Worker health indicator checks `/health`.
+- Script-to-scene editor: blank lines split the script into scenes.
+- Optional AI still-image generation for up to six scenes per click through the existing Cloudflare Workers AI image endpoint; this consumes account usage/quota and does not create motion video clips.
+- Browser-side video rendering with Canvas + MediaRecorder; exports WebM.
+- 16:9 YouTube, 9:16 Shorts and square layouts.
+- Optional local voice-over or background audio file.
+- PNG thumbnail export, local project save/load and calendar publishing reminder.
+- Does not call a paid video-generation API. Rendering runs in the user's browser, not on a cloud server.
+- YouTube auto-upload and unattended scheduled publishing are not enabled in this free static-site release. Use YouTube Studio to upload the exported video and schedule it.
 
-## Important deployment step
+## Existing tools
 
-The frontend changes are published automatically by GitHub Pages after commits to `main`.
+- Text to Voice uses the existing Worker route `POST /api/tts` and requires the configured SonexLabs account/key.
+- AI Image uses Cloudflare Workers AI FLUX through `POST /api/image`; usage depends on the Cloudflare account's available free allocation and limits.
+- The old external AI video API is disabled in the UI so the free edition does not unexpectedly call a paid provider.
 
-The Cloudflare Worker source is stored in [cloudflare-worker.js](cloudflare-worker.js). **It must also be deployed to the existing Worker** before the GitHub Pages frontend can call it. The CORS allowlist in that file includes:
+## Important deployment notes
 
-- `https://ashvinirajak.github.io`
-- The previous Hugging Face Space origins.
+GitHub Pages publishes the frontend from `main`. This feature is prepared on a separate branch and must be merged to `main` before the live site changes.
 
-In Cloudflare, open Workers & Pages → `ashvini-ai-backend` → Edit Code, replace the Worker code with `cloudflare-worker.js`, and Deploy. Keep existing Worker secrets configured; do not paste secrets into this repository or browser code.
-
-## Required backend configuration
-
-- Secret `SONEX_API_KEY` for SonexLabs voice generation.
-- Workers AI binding named `AI` for FLUX image generation.
-- Secret `AGNES_API_KEY` is used by the dormant video API routes; a funded/active Agnes plan is required before enabling video generation.
-
-## Service readiness
-
-| Service | Frontend integration | Remaining requirement |
-| --- | --- | --- |
-| Text to Voice | MP3 generation, playback and download wired | Deploy updated Worker and verify SonexLabs account access |
-| AI Image | Generate, preview and download wired | Deploy updated Worker and confirm Workers AI binding/usage |
-| AI Video | UI intentionally disabled | Active Agnes plan/balance; verify asynchronous job status and video download before enabling |
-
-The public site must not claim a generator is working until real end-to-end generation succeeds. Do not put provider API keys in browser JavaScript or commit them to this repository; secrets belong only in the backend environment.
+The existing Cloudflare Worker remains separate. Do not paste API keys into browser code or commit secrets. A future cloud-render/upload release requires a persistent backend, storage, OAuth consent and YouTube Data API configuration; static GitHub Pages alone cannot run unattended jobs after the browser closes.
 
 ## Project files
 
 - `index.html` — page structure and studio panels
-- `style.css` — responsive visual design
-- `app.js` — navigation, voice MP3 and image API integration
-- `cloudflare-worker.js` — backend source with GitHub Pages CORS
+- `style.css` — responsive styling
+- `app.js` — navigation and existing voice/image integrations
+- `free-video-studio.js` — free browser video editor and export
+- `cloudflare-worker.js` — existing backend source
 
 ## Publish
 
-GitHub Pages publishes the `main` branch from the repository root.
-
 Live site: https://ashvinirajak.github.io/ashvini-ai-studio/
-
-## Backend
-
-https://ashvini-ai-backend.ashvinirajak10.workers.dev/health
-
-A successful health response only confirms that the Worker responds; generation endpoints require their own provider configuration and tests.
 
 ## License
 

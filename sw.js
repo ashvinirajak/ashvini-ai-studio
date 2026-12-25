@@ -1,5 +1,5 @@
-const CACHE_NAME = "ashvini-ai-studio-v1";
-const APP_SHELL = ["./", "./index.html", "./style.css", "./app.js", "./manifest.webmanifest", "./favicon.svg"];
+const CACHE_NAME = "ashvini-ai-studio-v3";
+const APP_SHELL = ["./", "./index.html", "./style.css", "./app.js", "./free-video-studio.js", "./manifest.webmanifest", "./favicon.svg"];
 
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL)));
