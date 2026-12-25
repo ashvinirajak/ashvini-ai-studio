@@ -13,3 +13,5 @@
 .free-disclaimer{border-left:3px solid #e6b86a;padding:10px 12px;background:#e6b86a0c;color:#c5bca8;font-size:10px;line-height:1.8;margin-top:20px}
 #free-video-note{font-size:11px;color:#c8c3dd}
 @media(max-width:560px){.free-actions{align-items:stretch}.free-actions button{flex:1}.free-script{min-height:180px!important}}
+
+.free-actions #free-video-generate-images{border-color:#b69bff66;color:#d8c8ff}
