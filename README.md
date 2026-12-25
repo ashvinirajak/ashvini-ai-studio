@@ -5,6 +5,7 @@ A responsive Hindi-first creative workspace for voice, images and creator video 
 ## Free Video Studio (new)
 
 - Script-to-scene editor: blank lines split the script into scenes.
+- Optional AI still-image generation for up to six scenes per click through the existing Cloudflare Workers AI image endpoint; this consumes account usage/quota and does not create motion video clips.
 - Browser-side video rendering with Canvas + MediaRecorder; exports WebM.
 - 16:9 YouTube, 9:16 Shorts and square layouts.
 - Optional local voice-over or background audio file.
