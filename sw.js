@@ -1,4 +1,4 @@
-const CACHE_NAME = "ashvini-ai-studio-v2";
+const CACHE_NAME = "ashvini-ai-studio-v3";
 const APP_SHELL = ["./", "./index.html", "./style.css", "./app.js", "./free-video-studio.js", "./manifest.webmanifest", "./favicon.svg"];
 
 self.addEventListener("install", event => {
