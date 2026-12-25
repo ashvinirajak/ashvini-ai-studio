@@ -122,7 +122,11 @@
     note.textContent = scenes.length + " दृश्य तैयार हैं। Preview देखें और फिर वीडियो Render करें।";
   }
 
-  script.addEventListener("input", showScenes);
+  script.addEventListener("input", () => {
+    for (const image of sceneImages.values()) if (image.dataset.objectUrl) URL.revokeObjectURL(image.dataset.objectUrl);
+    sceneImages.clear();
+    showScenes();
+  });
   titleInput.addEventListener("input", showScenes);
   ratioInput.addEventListener("change", showScenes);
   $("free-video-preview").addEventListener("click", () => {
