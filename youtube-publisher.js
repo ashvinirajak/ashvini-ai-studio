@@ -1,149 +1,104 @@
 "use strict";
 
-// Browser-assisted YouTube publishing. OAuth client IDs are public identifiers;
-// never place client secrets or refresh tokens in this static frontend.
+// Cloud-backed YouTube queue. The API token is held in memory only.
 (() => {
   const $ = id => document.getElementById(id);
-  const clientInput = $("yt-client-id");
-  const authButton = $("yt-connect");
+  const connectButton = $("yt-connect");
   const uploadButton = $("yt-upload");
+  const refreshButton = $("yt-refresh-jobs");
   const status = $("yt-status");
-  const fileInput = $("yt-video-file");
-  const scheduleInput = $("yt-publish-at");
-  let tokenClient = null;
-  let accessToken = "";
-  let tokenExpiresAt = 0;
 
   const say = message => { status.textContent = message; };
-  const ready = () => Boolean(window.google && window.google.accounts && window.google.accounts.oauth2);
-
-  function loadGoogleIdentity() {
-    if (ready()) return Promise.resolve();
-    return new Promise((resolve, reject) => {
-      const existing = document.querySelector('script[data-google-identity]');
-      if (existing) {
-        existing.addEventListener("load", resolve, { once: true });
-        existing.addEventListener("error", reject, { once: true });
-        return;
-      }
-      const script = document.createElement("script");
-      script.src = "https://accounts.google.com/gsi/client";
-      script.async = true;
-      script.defer = true;
-      script.dataset.googleIdentity = "true";
-      script.onload = resolve;
-      script.onerror = () => reject(new Error("Google sign-in library load नहीं हुई।"));
-      document.head.appendChild(script);
+  function config() {
+    const worker = $("yt-worker-url").value.trim().replace(/\/+$/, "");
+    const token = $("yt-api-token").value.trim();
+    if (!/^https:\/\/[a-z0-9.-]+(?::\d+)?$/i.test(worker) || !token) {
+      throw new Error("Cloudflare Worker URL और Automation API Token भरें।");
+    }
+    return { worker, token };
+  }
+  async function api(path, options = {}) {
+    const c = config();
+    const response = await fetch(c.worker + path, {
+      ...options,
+      headers: { Authorization: "Bearer " + c.token, ...(options.headers || {}) }
     });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || "Cloud backend error: HTTP " + response.status);
+    return data;
   }
-
   async function connect() {
-    const clientId = clientInput.value.trim();
-    if (!clientId || !clientId.endsWith(".apps.googleusercontent.com")) {
-      say("पहले Google Cloud से OAuth Web Client ID डालें।");
-      clientInput.focus();
-      return;
-    }
+    let popup = window.open("about:blank", "_blank");
     try {
-      await loadGoogleIdentity();
-      tokenClient = google.accounts.oauth2.initTokenClient({
-        client_id: clientId,
-        scope: "https://www.googleapis.com/auth/youtube.upload",
-        callback: response => {
-          if (response.error) { say("Google अनुमति नहीं मिली: " + response.error); return; }
-          accessToken = response.access_token;
-          tokenExpiresAt = Date.now() + (Number(response.expires_in || 3600) - 60) * 1000;
-          say("YouTube जुड़ गया। अब वीडियो चुनकर Upload या Schedule करें।");
-          uploadButton.disabled = false;
-        }
-      });
-      tokenClient.requestAccessToken({ prompt: "consent" });
+      say("Google YouTube permission page तैयार हो रहा है…");
+      const data = await api("/api/youtube/oauth-url", { method: "POST" });
+      if (!data.authorization_url) throw new Error("Google authorization URL नहीं मिला।");
+      if (popup) popup.location.href = data.authorization_url;
+      else window.location.href = data.authorization_url;
+      say("Google permission पूरी करें। सफल होने पर popup अपने आप बंद होगा।");
+      let attempts = 0;
+      const poll = window.setInterval(async () => {
+        attempts += 1;
+        try {
+          const result = await api("/api/youtube/status");
+          if (result.connected) {
+            say("YouTube channel Cloud backend से जुड़ गया है।");
+            window.clearInterval(poll);
+          }
+        } catch (_) {}
+        if (attempts >= 24) window.clearInterval(poll);
+      }, 5000);
     } catch (error) {
-      say(error.message || "Google sign-in शुरू नहीं हो पाया।");
+      if (popup) popup.close();
+      say(error.message || "YouTube connection शुरू नहीं हो पाया।");
     }
   }
-
-  async function upload() {
-    if (!accessToken || Date.now() >= tokenExpiresAt) {
-      say("Google अनुमति समाप्त हो गई। दोबारा Connect YouTube दबाएँ।");
-      uploadButton.disabled = true;
-      return;
-    }
-    const file = fileInput.files && fileInput.files[0];
-    if (!file) { say("पहले तैयार वीडियो फ़ाइल चुनें।"); fileInput.focus(); return; }
-    if (!file.type.startsWith("video/")) { say("कृपया valid video file चुनें।"); return; }
-    const title = $("yt-title").value.trim();
-    if (!title) { say("YouTube वीडियो का Title लिखें।"); $("yt-title").focus(); return; }
-
-    const publishAt = scheduleInput.value ? new Date(scheduleInput.value) : null;
-    if (publishAt && (!Number.isFinite(publishAt.getTime()) || publishAt <= new Date())) {
-      say("Schedule के लिए भविष्य की तारीख और समय चुनें।");
-      return;
-    }
-
-    const scheduled = Boolean(publishAt);
-    const privacy = scheduled ? "private" : $("yt-privacy").value;
-    const metadata = {
-      snippet: {
-        title: title.slice(0, 100),
-        description: $("yt-description").value.slice(0, 5000),
-        categoryId: "27",
-        tags: $("yt-tags").value.split(",").map(x => x.trim()).filter(Boolean).slice(0, 20)
-      },
-      status: {
-        privacyStatus: privacy,
-        selfDeclaredMadeForKids: false,
-        ...(scheduled ? { publishAt: publishAt.toISOString() } : {})
-      }
-    };
-
-    uploadButton.disabled = true;
-    authButton.disabled = true;
-    say("YouTube upload session शुरू हो रहा है…");
+  async function refreshJobs() {
     try {
-      const start = await fetch("https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status", {
-        method: "POST",
-        headers: {
-          Authorization: "Bearer " + accessToken,
-          "Content-Type": "application/json; charset=UTF-8",
-          "X-Upload-Content-Length": String(file.size),
-          "X-Upload-Content-Type": file.type || "video/webm"
-        },
-        body: JSON.stringify(metadata)
+      const data = await api("/api/automation/jobs");
+      const host = $("yt-jobs");
+      host.replaceChildren();
+      if (!data.jobs || !data.jobs.length) { host.textContent = "अभी Cloud Queue खाली है।"; return; }
+      data.jobs.forEach(job => {
+        const line = document.createElement("p");
+        line.textContent = job.title + " — " + job.status + " — " + new Date(job.publish_at).toLocaleString() +
+          (job.youtube_video_id ? " — https://youtu.be/" + job.youtube_video_id : "") +
+          (job.last_error ? " — " + job.last_error : "");
+        host.appendChild(line);
       });
-      if (!start.ok) throw new Error("YouTube ने upload शुरू नहीं किया (HTTP " + start.status + "): " + (await start.text()).slice(0, 500));
-      const uploadUrl = start.headers.get("Location");
-      if (!uploadUrl) throw new Error("YouTube upload URL नहीं मिला।");
-      say("वीडियो YouTube पर भेजा जा रहा है… " + (file.size / 1024 / 1024).toFixed(1) + " MB");
-      const result = await fetch(uploadUrl, {
+    } catch (error) { say(error.message || "Queue status नहीं मिल पाया।"); }
+  }
+  async function upload() {
+    uploadButton.disabled = true;
+    try {
+      const c = config();
+      const file = $("yt-video-file").files && $("yt-video-file").files[0];
+      const title = $("yt-title").value.trim();
+      if (!file || !file.type.startsWith("video/")) throw new Error("पहले Free Video Studio से export की गई video file चुनें।");
+      if (!title) throw new Error("YouTube Title लिखें।");
+      const publishAt = $("yt-publish-at").value ? new Date($("yt-publish-at").value) : new Date(Date.now() + 10 * 60 * 1000);
+      if (!Number.isFinite(publishAt.getTime()) || publishAt.getTime() < Date.now() + 2 * 60 * 1000) throw new Error("Schedule कम-से-कम 2 मिनट भविष्य में रखें। खाली छोड़ने पर 10 मिनट बाद publish schedule होगा।");
+      say("Cloud Queue में job बनाई जा रही है…");
+      const job = await api("/api/automation/jobs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title, description: $("yt-description").value, tags: $("yt-tags").value.split(",").map(x => x.trim()).filter(Boolean), publish_at: publishAt.toISOString() })
+      });
+      say("वीडियो Cloudflare R2 पर भेजा जा रहा है…");
+      const response = await fetch(c.worker + job.upload_path, {
         method: "PUT",
-        headers: { "Content-Type": file.type || "video/webm" },
+        headers: { Authorization: "Bearer " + c.token, "Content-Type": file.type || "video/mp4" },
         body: file
       });
-      const body = await result.json().catch(() => ({}));
-      if (!result.ok) throw new Error(body.error && body.error.message ? body.error.message : "Upload असफल (HTTP " + result.status + ")");
-      const videoId = body.id;
-      const link = videoId ? "https://youtu.be/" + videoId : "";
-      say((scheduled ? "Schedule request भेजी गई।" : "वीडियो upload हो गया।") +
-        (link ? " वीडियो लिंक: " + link : "") +
-        (scheduled ? " YouTube Studio में visibility और scheduled time जाँच लें।" : ""));
-      if (link) {
-        const a = document.createElement("a");
-        a.href = link; a.target = "_blank"; a.rel = "noopener"; a.textContent = "YouTube वीडियो खोलें";
-        a.className = "text-btn";
-        status.appendChild(document.createElement("br"));
-        status.appendChild(a);
-      }
-    } catch (error) {
-      say("Upload error: " + (error.message || "अज्ञात समस्या"));
-    } finally {
-      uploadButton.disabled = false;
-      authButton.disabled = false;
-    }
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || "Cloud video upload failed: HTTP " + response.status);
+      say("वीडियो Cloud Queue में सुरक्षित है। YouTube publish schedule: " + publishAt.toLocaleString() + ". Browser बंद कर सकते हैं।");
+      await refreshJobs();
+    } catch (error) { say(error.message || "Cloud upload असफल रहा।"); }
+    finally { uploadButton.disabled = false; }
   }
-
-  authButton.addEventListener("click", connect);
+  connectButton.addEventListener("click", connect);
   uploadButton.addEventListener("click", upload);
-  uploadButton.disabled = true;
-  say("पहले OAuth Client ID डालकर YouTube Connect करें।");
+  refreshButton.addEventListener("click", refreshJobs);
+  say("Cloudflare Worker URL और API Token भरकर YouTube Connect करें।");
 })();
