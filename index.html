@@ -115,7 +115,7 @@
           <div class="tool-panel" id="panel-youtube">
             <div class="free-studio-intro"><span class="beta-tag">YOUTUBE PUBLISHER · BETA</span><p>तैयार वीडियो को Cloudflare R2 में भेजें। Cloud Cron तय समय पर उसे YouTube पर Schedule करेगा। पहले Cloudflare backend और Google OAuth configure करें।</p></div>
             <label for="yt-worker-url">Cloudflare Worker URL</label>
-            <input id="yt-worker-url" class="free-input" type="url" placeholder="https://your-worker.workers.dev">
+            <input id="yt-worker-url" class="free-input" type="url" value="https://ashvini-ai-backend.ashvinirajak10.workers.dev" placeholder="https://your-worker.workers.dev">
             <label for="yt-api-token">Automation API Token</label>
             <input id="yt-api-token" class="free-input" type="password" autocomplete="off" placeholder="Cloudflare Worker secret token">
             <p class="inline-note">Worker URL और API Token केवल इस खुले browser session में इस्तेमाल होंगे; इन्हें वेबसाइट में save नहीं किया जाएगा। Google OAuth अब सुरक्षित Cloudflare backend के जरिए होगा।</p>
