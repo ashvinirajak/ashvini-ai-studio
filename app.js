@@ -7,7 +7,8 @@ const titles = {
   voice: ["Text to Voice", "VOICE"],
   image: ["AI Image Generator", "IMAGE"],
   video: ["AI Video Generator", "VIDEO"],
-  freevideo: ["Free Video Studio", "FREE VIDEO"]
+  freevideo: ["Free Video Studio", "FREE VIDEO"],
+  youtube: ["YouTube Publish", "YOUTUBE"]
 };
 
 function selectTool(name) {
