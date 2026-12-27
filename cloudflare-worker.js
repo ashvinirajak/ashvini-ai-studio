@@ -3,7 +3,7 @@ async function processScheduledYouTubeJobs(env) {
   if (!env.DB || !env.VIDEO_BUCKET || !env.YOUTUBE_CLIENT_ID || !env.YOUTUBE_CLIENT_SECRET || !env.TOKEN_ENCRYPTION_KEY) return;
   const now = Date.now();
   const due = await env.DB.prepare("SELECT * FROM video_jobs WHERE status = 'queued' AND publish_at > ? AND publish_at <= ? ORDER BY publish_at LIMIT 2")
-    .bind(now + 60 * 1000, now + 20 * 60 * 1000).all();
+    .bind(now + 2 * 60 * 1000, now + 30 * 60 * 1000).all();
   if (!due.results?.length) return;
 
   const stored = await env.DB.prepare("SELECT value FROM secrets WHERE name = 'youtube_refresh_token'").first();
