@@ -15,3 +15,8 @@
 @media(max-width:560px){.free-actions{align-items:stretch}.free-actions button{flex:1}.free-script{min-height:180px!important}}
 
 .free-actions #free-video-generate-images{border-color:#b69bff66;color:#d8c8ff}
+
+/* YouTube publisher panel */
+#panel-youtube .free-input, #panel-youtube .free-script, #panel-youtube .free-file { margin-bottom: 12px; }
+#yt-status { overflow-wrap: anywhere; padding: 12px; border-radius: 10px; background: rgba(115, 105, 180, .12); }
+#panel-youtube .free-disclaimer { margin-top: 18px; }
