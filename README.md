@@ -35,7 +35,7 @@ All management endpoints require `Authorization: Bearer YOUR_AUTOMATION_API_TOKE
 - `POST /api/youtube/oauth-url` returns the one-time Google authorization URL.
 - `GET /api/youtube/status` checks whether a channel refresh token is stored.
 
-Cron checks every five minutes and processes at most two videos per run in the 1–20 minute future window. Jobs must be uploaded before that window. YouTube API quota, account eligibility, upload processing and Cloudflare plan limits apply. A 500 MB upload cap is enforced at the Worker route; actual platform limits may be lower. This is a cloud publishing queue, not a free unlimited cloud video renderer.
+Cron checks every five minutes and processes at most two videos per run in the 2–30 minute future window. Jobs must be uploaded before that window. YouTube API quota, account eligibility, upload processing and Cloudflare plan limits apply. A 500 MB upload cap is enforced at the Worker route; actual platform limits may be lower. This is a cloud publishing queue, not a free unlimited cloud video renderer.
 
 ## Existing tools
 
