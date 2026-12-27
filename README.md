@@ -13,7 +13,7 @@ A responsive Hindi-first creative workspace for voice, images and creator video 
 - Does not call a paid video-generation API. Rendering runs in the user's browser, not on a cloud server.
 - YouTube auto-upload and unattended scheduled publishing are not enabled in this free static-site release. Use YouTube Studio to upload the exported video and schedule it.
 
-## Existing tools
+## YouTube publishing (beta foundation)\n\n- The YouTube Publish panel supports Google OAuth browser authorization and resumable upload of a selected rendered video.\n- It can request YouTube scheduled publishing by uploading as private with a future `publishAt` timestamp. Verify the scheduled item in YouTube Studio.\n- Requires a Google Cloud OAuth Web Client ID, YouTube Data API v3 enabled, and the GitHub Pages origin added as an authorized JavaScript origin. Never put a client secret or refresh token in frontend code.\n- This is browser-assisted publishing, not unattended cloud automation. Background generation/upload after the browser closes still requires a secured persistent backend, OAuth refresh-token storage, queue/storage and scheduled worker.\n\n## Existing tools
 
 - Text to Voice uses the existing Worker route `POST /api/tts` and requires the configured SonexLabs account/key.
 - AI Image uses Cloudflare Workers AI FLUX through `POST /api/image`; usage depends on the Cloudflare account's available free allocation and limits.
