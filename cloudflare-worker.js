@@ -91,8 +91,8 @@ export default {
 
     const headers = {
       "Access-Control-Allow-Origin": origin || ALLOWED_ORIGINS[0],
-      "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-      "Access-Control-Allow-Headers": "Content-Type",
+      "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type, Authorization",
       "Vary": "Origin",
       "Cache-Control": "no-store"
     };
@@ -441,7 +441,7 @@ export default {
         const encrypted = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(tokenData.refresh_token));
         const packed = new Uint8Array(12 + encrypted.byteLength); packed.set(iv); packed.set(new Uint8Array(encrypted), 12);
         await env.DB.prepare("INSERT INTO secrets (name, value, updated_at) VALUES ('youtube_refresh_token', ?, ?) ON CONFLICT(name) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at").bind(btoa(String.fromCharCode(...packed)), Date.now()).run();
-        return new Response("YouTube channel connected to Ashvini AI Studio. You may close this page.", { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
+        return new Response("<!doctype html><meta charset=\"utf-8\"><title>YouTube connected</title><p>YouTube channel connected to Ashvini AI Studio. This window can be closed.</p><script>window.close()</script>", { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
       } catch (error) {
         console.error("YOUTUBE_OAUTH_CALLBACK_ERROR", error.message);
         return new Response("YouTube connection failed. Check Worker logs.", { status: 500 });
@@ -477,7 +477,7 @@ export default {
           await env.DB.prepare("INSERT INTO video_jobs (id, title, description, tags_json, publish_at, status, created_at) VALUES (?, ?, ?, ?, ?, 'awaiting_upload', ?)").bind(id, title, description, JSON.stringify(tags), publishAt, Date.now()).run();
           return Response.json({ id, status: "awaiting_upload", upload_path: "/api/automation/jobs/" + id + "/video" }, { status: 201, headers });
         }
-        const match = url.pathname.match(/^\\/api\\/automation\\/jobs\\/([a-f0-9-]{36})\\/video$/);
+        const match = url.pathname.match(/^\/api\/automation\/jobs\/([a-f0-9-]{36})\/video$/);
         if (match && request.method === "PUT") {
           const id = match[1];
           const job = await env.DB.prepare("SELECT id, status FROM video_jobs WHERE id = ?").bind(id).first();
