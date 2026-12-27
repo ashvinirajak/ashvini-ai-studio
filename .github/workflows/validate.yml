@@ -1,0 +1,19 @@
+name: Validate AI Studio scripts
+on:
+  pull_request:
+  push:
+    branches: [main, feature/youtube-automation-foundation]
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check JavaScript syntax
+        run: |
+          node --check app.js
+          node --check free-video-studio.js
+          node --check youtube-publisher.js
+          node --check cloudflare-worker.js
