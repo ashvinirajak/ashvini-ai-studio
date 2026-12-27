@@ -76,8 +76,8 @@
       const title = $("yt-title").value.trim();
       if (!file || !file.type.startsWith("video/")) throw new Error("पहले Free Video Studio से export की गई video file चुनें।");
       if (!title) throw new Error("YouTube Title लिखें।");
-      const publishAt = $("yt-publish-at").value ? new Date($("yt-publish-at").value) : new Date(Date.now() + 10 * 60 * 1000);
-      if (!Number.isFinite(publishAt.getTime()) || publishAt.getTime() < Date.now() + 2 * 60 * 1000) throw new Error("Schedule कम-से-कम 2 मिनट भविष्य में रखें। खाली छोड़ने पर 10 मिनट बाद publish schedule होगा।");
+      const publishAt = $("yt-publish-at").value ? new Date($("yt-publish-at").value) : new Date(Date.now() + 15 * 60 * 1000);
+      if (!Number.isFinite(publishAt.getTime()) || publishAt.getTime() < Date.now() + 7 * 60 * 1000) throw new Error("Schedule कम-से-कम 7 मिनट भविष्य में रखें। खाली छोड़ने पर 15 मिनट बाद publish schedule होगा।");
       say("Cloud Queue में job बनाई जा रही है…");
       const job = await api("/api/automation/jobs", {
         method: "POST",
