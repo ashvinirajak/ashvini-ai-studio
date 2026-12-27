@@ -13,7 +13,31 @@ A responsive Hindi-first creative workspace for voice, images and creator video 
 - Does not call a paid video-generation API. Rendering runs in the user's browser, not on a cloud server.
 - YouTube auto-upload and unattended scheduled publishing are not enabled in this free static-site release. Use YouTube Studio to upload the exported video and schedule it.
 
-## YouTube publishing (beta foundation)\n\n- The YouTube Publish panel supports Google OAuth browser authorization and resumable upload of a selected rendered video.\n- It can request YouTube scheduled publishing by uploading as private with a future `publishAt` timestamp. Verify the scheduled item in YouTube Studio.\n- Requires a Google Cloud OAuth Web Client ID, YouTube Data API v3 enabled, and the GitHub Pages origin added as an authorized JavaScript origin. Never put a client secret or refresh token in frontend code.\n- This is browser-assisted publishing, not unattended cloud automation. Background generation/upload after the browser closes still requires a secured persistent backend, OAuth refresh-token storage, queue/storage and scheduled worker.\n\n## Existing tools
+## YouTube publishing (beta foundation)\n\n- The YouTube Publish panel supports Google OAuth browser authorization and resumable upload of a selected rendered video.\n- It can request YouTube scheduled publishing by uploading as private with a future `publishAt` timestamp. Verify the scheduled item in YouTube Studio.\n- Requires a Google Cloud OAuth Web Client ID, YouTube Data API v3 enabled, and the GitHub Pages origin added as an authorized JavaScript origin. Never put a client secret or refresh token in frontend code.\n- This is browser-assisted publishing, not unattended cloud automation. Background generation/upload after the browser closes still requires a secured persistent backend, OAuth refresh-token storage, queue/storage and scheduled worker.\n\n## Cloud YouTube automation backend (deployment required)
+
+This Worker adds a protected job API, encrypted Google refresh-token storage, R2 media storage, and a five-minute Cron publisher. It uploads queued videos to YouTube as private scheduled videos shortly before their requested publish time. It does not generate videos in the cloud: use the free browser editor to render a video, then send the rendered file to the backend.
+
+### Cloudflare setup
+
+1. Create a D1 database named `ashvini-ai-studio` and an R2 bucket named `ashvini-ai-studio-videos`.
+2. Put the returned D1 database ID into `wrangler.toml`; bind D1 as `DB` and R2 as `VIDEO_BUCKET`.
+3. Apply `migrations/0001_youtube_automation.sql` with `wrangler d1 migrations apply ashvini-ai-studio --remote`.
+4. Set Worker secrets: `AUTOMATION_API_TOKEN` (long random API bearer token), `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET`, and `TOKEN_ENCRYPTION_KEY` (base64 encoding of exactly 32 random bytes). Set `YOUTUBE_REDIRECT_URI` to `https://YOUR-WORKER.workers.dev/api/youtube/oauth-callback`.
+5. In Google Cloud, enable YouTube Data API v3, configure the OAuth consent screen, and add the exact Worker callback URL as an authorized redirect URI. Connect once through the protected `POST /api/youtube/oauth-url` endpoint; Google returns to the callback and the refresh token is encrypted before storage.
+6. Deploy the Worker and verify `GET /health`. Keep the API token and OAuth client secret out of GitHub Pages and source control.
+
+### Job API
+
+All management endpoints require `Authorization: Bearer YOUR_AUTOMATION_API_TOKEN`.
+- `POST /api/automation/jobs` JSON: `{"title":"...","description":"...","tags":["..."],"publish_at":"2030-01-01T12:00:00Z"}`. Returns a job ID and upload path.
+- `PUT /api/automation/jobs/{id}/video` with the rendered video as the raw request body and its video MIME type.
+- `GET /api/automation/jobs` lists the latest 50 jobs.
+- `POST /api/youtube/oauth-url` returns the one-time Google authorization URL.
+- `GET /api/youtube/status` checks whether a channel refresh token is stored.
+
+Cron checks every five minutes and processes at most two videos per run in the 1–20 minute future window. Jobs must be uploaded before that window. YouTube API quota, account eligibility, upload processing and Cloudflare plan limits apply. A 500 MB upload cap is enforced at the Worker route; actual platform limits may be lower. This is a cloud publishing queue, not a free unlimited cloud video renderer.
+
+## Existing tools
 
 - Text to Voice uses the existing Worker route `POST /api/tts` and requires the configured SonexLabs account/key.
 - AI Image uses Cloudflare Workers AI FLUX through `POST /api/image`; usage depends on the Cloudflare account's available free allocation and limits.
