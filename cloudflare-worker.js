@@ -418,6 +418,87 @@ export default {
       }
     }
 
+
+    // OAuth callback is a Google redirect, so validate its one-time state instead of requiring the browser API bearer.
+    if (url.pathname === "/api/youtube/oauth-callback" && request.method === "GET") {
+      try {
+        if (!env.DB || !env.YOUTUBE_CLIENT_ID || !env.YOUTUBE_CLIENT_SECRET || !env.YOUTUBE_REDIRECT_URI || !env.TOKEN_ENCRYPTION_KEY) return new Response("YouTube OAuth backend is not configured.", { status: 503 });
+        const state = url.searchParams.get("state") || "";
+        const code = url.searchParams.get("code") || "";
+        const saved = await env.DB.prepare("SELECT state FROM oauth_states WHERE state = ? AND created_at > ?").bind(state, Date.now() - 10 * 60 * 1000).first();
+        if (!saved || !code) return new Response("Invalid or expired OAuth state. Connect again from Ashvini AI Studio.", { status: 400 });
+        await env.DB.prepare("DELETE FROM oauth_states WHERE state = ?").bind(state).run();
+        const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
+          method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          body: new URLSearchParams({ code, client_id: env.YOUTUBE_CLIENT_ID, client_secret: env.YOUTUBE_CLIENT_SECRET, redirect_uri: env.YOUTUBE_REDIRECT_URI, grant_type: "authorization_code" })
+        });
+        const tokenData = await tokenResponse.json();
+        if (!tokenResponse.ok || !tokenData.refresh_token) return new Response("Google connection failed. Check OAuth consent and redirect URI.", { status: 502 });
+        const rawKey = Uint8Array.from(atob(env.TOKEN_ENCRYPTION_KEY), c => c.charCodeAt(0));
+        if (rawKey.length !== 32) return new Response("TOKEN_ENCRYPTION_KEY must be base64 for exactly 32 random bytes.", { status: 503 });
+        const key = await crypto.subtle.importKey("raw", rawKey, "AES-GCM", false, ["encrypt"]);
+        const iv = crypto.getRandomValues(new Uint8Array(12));
+        const encrypted = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(tokenData.refresh_token));
+        const packed = new Uint8Array(12 + encrypted.byteLength); packed.set(iv); packed.set(new Uint8Array(encrypted), 12);
+        await env.DB.prepare("INSERT INTO secrets (name, value, updated_at) VALUES ('youtube_refresh_token', ?, ?) ON CONFLICT(name) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at").bind(btoa(String.fromCharCode(...packed)), Date.now()).run();
+        return new Response("YouTube channel connected to Ashvini AI Studio. You may close this page.", { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
+      } catch (error) {
+        console.error("YOUTUBE_OAUTH_CALLBACK_ERROR", error.message);
+        return new Response("YouTube connection failed. Check Worker logs.", { status: 500 });
+      }
+    }
+
+    // Private cloud automation API. Never expose AUTOMATION_API_TOKEN in public source code.
+    if (url.pathname.startsWith("/api/automation/") || url.pathname === "/api/youtube/oauth-url" || url.pathname === "/api/youtube/status") {
+      const auth = request.headers.get("Authorization") || "";
+      if (!env.AUTOMATION_API_TOKEN || auth !== "Bearer " + env.AUTOMATION_API_TOKEN) return Response.json({ error: "Unauthorized" }, { status: 401, headers });
+      if (!env.DB || !env.VIDEO_BUCKET) return Response.json({ error: "D1 binding DB and R2 binding VIDEO_BUCKET are required" }, { status: 503, headers });
+      try {
+        if (url.pathname === "/api/youtube/oauth-url" && request.method === "POST") {
+          if (!env.YOUTUBE_CLIENT_ID || !env.YOUTUBE_REDIRECT_URI) return Response.json({ error: "YouTube OAuth configuration is incomplete" }, { status: 503, headers });
+          const state = crypto.randomUUID();
+          await env.DB.prepare("INSERT INTO oauth_states (state, created_at) VALUES (?, ?)").bind(state, Date.now()).run();
+          const oauth = new URL("https://accounts.google.com/o/oauth2/v2/auth");
+          oauth.search = new URLSearchParams({ client_id: env.YOUTUBE_CLIENT_ID, redirect_uri: env.YOUTUBE_REDIRECT_URI, response_type: "code", scope: "https://www.googleapis.com/auth/youtube.upload", access_type: "offline", prompt: "consent", state }).toString();
+          return Response.json({ authorization_url: oauth.toString() }, { headers });
+        }
+        if (url.pathname === "/api/youtube/status" && request.method === "GET") {
+          const saved = await env.DB.prepare("SELECT name FROM secrets WHERE name = 'youtube_refresh_token'").first();
+          return Response.json({ connected: Boolean(saved) }, { headers });
+        }
+        if (url.pathname === "/api/automation/jobs" && request.method === "POST") {
+          const body = await request.json();
+          const title = typeof body.title === "string" ? body.title.trim().slice(0, 100) : "";
+          const publishAt = body.publish_at ? Date.parse(body.publish_at) : NaN;
+          if (!title || !Number.isFinite(publishAt) || publishAt <= Date.now() + 60 * 1000) return Response.json({ error: "A title and publish_at at least one minute in the future are required" }, { status: 400, headers });
+          const id = crypto.randomUUID();
+          const description = typeof body.description === "string" ? body.description.slice(0, 5000) : "";
+          const tags = Array.isArray(body.tags) ? body.tags.filter(x => typeof x === "string").slice(0, 20) : [];
+          await env.DB.prepare("INSERT INTO video_jobs (id, title, description, tags_json, publish_at, status, created_at) VALUES (?, ?, ?, ?, ?, 'awaiting_upload', ?)").bind(id, title, description, JSON.stringify(tags), publishAt, Date.now()).run();
+          return Response.json({ id, status: "awaiting_upload", upload_path: "/api/automation/jobs/" + id + "/video" }, { status: 201, headers });
+        }
+        const match = url.pathname.match(/^\\/api\\/automation\\/jobs\\/([a-f0-9-]{36})\\/video$/);
+        if (match && request.method === "PUT") {
+          const id = match[1];
+          const job = await env.DB.prepare("SELECT id, status FROM video_jobs WHERE id = ?").bind(id).first();
+          const length = Number(request.headers.get("Content-Length") || 0);
+          if (!job || job.status !== "awaiting_upload") return Response.json({ error: "Job not found or upload already received" }, { status: 404, headers });
+          if (!request.body || !length || length > 500 * 1024 * 1024) return Response.json({ error: "Video body required; maximum 500 MB" }, { status: 413, headers });
+          const objectKey = "scheduled-videos/" + id + ".mp4";
+          await env.VIDEO_BUCKET.put(objectKey, request.body, { httpMetadata: { contentType: request.headers.get("Content-Type") || "video/mp4" } });
+          await env.DB.prepare("UPDATE video_jobs SET object_key = ?, status = 'queued' WHERE id = ?").bind(objectKey, id).run();
+          return Response.json({ id, status: "queued" }, { headers });
+        }
+        if (url.pathname === "/api/automation/jobs" && request.method === "GET") {
+          const rows = await env.DB.prepare("SELECT id, title, publish_at, status, youtube_video_id, last_error FROM video_jobs ORDER BY created_at DESC LIMIT 50").all();
+          return Response.json({ jobs: rows.results || [] }, { headers });
+        }
+      } catch (error) {
+        console.error("AUTOMATION_API_ERROR", error.message);
+        return Response.json({ error: "Automation request failed" }, { status: 500, headers });
+      }
+    }
+
     return Response.json(
       { error: "Not found" },
       { status: 404, headers }
