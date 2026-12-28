@@ -53,6 +53,7 @@
           <button class="tool-tab" data-tool="image"><span>▧</span><span><b>AI Image</b><small>Turn prompts into art</small></span><span class="tab-arrow">›</span></button>
           <button class="tool-tab" data-tool="video"><span>▶</span><span><b>AI Video</b><small>Bring stories to life</small></span><span class="tab-arrow">›</span></button>
           <button class="tool-tab" data-tool="freevideo"><span>✂</span><span><b>Free Video Studio</b><small>Script to video editor</small></span><span class="tab-arrow">›</span></button>
+          <button class="tool-tab" data-tool="youtube"><span>▶</span><span><b>YouTube Publish</b><small>Upload & schedule</small></span><span class="tab-arrow">›</span></button>
           <div class="sidebar-note"><span>✦</span><b>More tools coming</b><small>Your creative toolkit will keep growing.</small></div>
         </aside>
         <div class="workspace">
@@ -111,6 +112,32 @@
             <p class="inline-note" id="free-video-note" role="status" aria-live="polite">अपनी स्क्रिप्ट डालकर शुरू करें।</p>
             <p class="free-disclaimer">सीमा: यह Free Edition अभी वीडियो को Browser में render करता है, Cloud पर नहीं। Automatic YouTube upload/publish के लिए सुरक्षित OAuth और हमेशा चलने वाला backend चाहिए; वह इस चरण में सक्रिय नहीं है। वीडियो export के बाद YouTube Studio में अपलोड करें।</p>
           </div>
+          <div class="tool-panel" id="panel-youtube">
+            <div class="free-studio-intro"><span class="beta-tag">YOUTUBE PUBLISHER · BETA</span><p>तैयार वीडियो को Cloudflare R2 में भेजें। Cloud Cron तय समय पर उसे YouTube पर Schedule करेगा। पहले Cloudflare backend और Google OAuth configure करें।</p></div>
+            <label for="yt-worker-url">Cloudflare Worker URL</label>
+            <input id="yt-worker-url" class="free-input" type="url" value="https://ashvini-ai-backend.ashvinirajak10.workers.dev" placeholder="https://your-worker.workers.dev">
+            <label for="yt-api-token">Automation API Token</label>
+            <input id="yt-api-token" class="free-input" type="password" autocomplete="off" placeholder="Cloudflare Worker secret token">
+            <p class="inline-note">Worker URL और API Token केवल इस खुले browser session में इस्तेमाल होंगे; इन्हें वेबसाइट में save नहीं किया जाएगा। Google OAuth अब सुरक्षित Cloudflare backend के जरिए होगा।</p>
+            <button class="secondary-btn" id="yt-connect" type="button">Connect YouTube / Google अनुमति दें</button>
+            <label for="yt-video-file">तैयार वीडियो फ़ाइल चुनें</label>
+            <input id="yt-video-file" class="free-file" type="file" accept="video/*">
+            <label for="yt-title">YouTube Title</label>
+            <input id="yt-title" class="free-input" maxlength="100" placeholder="वीडियो का शीर्षक">
+            <label for="yt-description">Description</label>
+            <textarea id="yt-description" class="free-script" maxlength="5000" placeholder="वीडियो का विवरण और स्रोत लिखें..."></textarea>
+            <label for="yt-tags">Tags (comma separated)</label>
+            <input id="yt-tags" class="free-input" placeholder="Hindi facts, India, knowledge">
+            <div class="field-row">
+              <div class="field-group"><label for="yt-privacy">Upload visibility</label><select id="yt-privacy"><option value="private">Private</option><option value="unlisted">Unlisted</option><option value="public">Public</option></select></div>
+              <div class="field-group"><label for="yt-publish-at">Schedule publish time (optional)</label><input id="yt-publish-at" class="free-input" type="datetime-local"></div>
+            </div>
+            <button class="primary-btn" id="yt-upload" type="button">Cloud Upload / Schedule</button>
+            <button class="secondary-btn" id="yt-refresh-jobs" type="button">Refresh Cloud Queue</button>
+            <div id="yt-jobs" class="inline-note" aria-live="polite"></div>
+            <p class="inline-note" id="yt-status" role="status" aria-live="polite"></p>
+            <p class="free-disclaimer">महत्वपूर्ण: यह पहला publishing चरण है। Browser बंद होने के बाद अपने आप video generation/upload चलाने के लिए Cloudflare पर सुरक्षित OAuth token storage, job queue, video storage और Cron Worker जोड़ना बाकी है। Google API quota और YouTube की upload limits लागू होंगी। Scheduled publishing के लिए YouTube upload के समय वीडियो Private रखा जाएगा।</p>
+          </div>
         </div>
       </div>
     </section>
@@ -126,5 +153,6 @@
   <footer><a class="brand footer-brand" href="#"><span class="brand-mark">✦</span><span>Ashvini <b>AI Studio</b><small>CREATE • IMAGINE • PUBLISH</small></span></a><span>© <span id="year"></span> Ashvini AI Studio. Made for creators.</span><a href="#home">Back to top ↑</a></footer>
   <script src="app.js"></script>
   <script src="free-video-studio.js"></script>
+  <script src="youtube-publisher.js"></script>
 </body>
 </html>

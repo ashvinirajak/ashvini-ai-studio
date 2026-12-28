@@ -1,0 +1,16 @@
+name = "ashvini-ai-backend"
+main = "cloudflare-worker.js"
+compatibility_date = "2026-12-27"
+
+[triggers]
+crons = ["*/5 * * * *"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "ashvini-ai-studio"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+migrations_dir = "migrations"
+
+[[r2_buckets]]
+binding = "VIDEO_BUCKET"
+bucket_name = "ashvini-ai-studio-videos"
