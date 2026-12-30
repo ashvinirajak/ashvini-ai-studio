@@ -1,6 +1,6 @@
 
 async function processScheduledYouTubeJobs(env) {
-  if (!env.DB || !env.VIDEO_BUCKET || !env.YOUTUBE_CLIENT_ID || !env.YOUTUBE_CLIENT_SECRET || !env.TOKEN_ENCRYPTION_KEY) return;
+  if (!env.DB || !env.YOUTUBE_CLIENT_ID || !env.YOUTUBE_CLIENT_SECRET || !env.TOKEN_ENCRYPTION_KEY) return;
   const now = Date.now();
   const due = await env.DB.prepare("SELECT * FROM video_jobs WHERE status = 'queued' AND publish_at > ? AND publish_at <= ? ORDER BY publish_at LIMIT 2")
     .bind(now + 2 * 60 * 1000, now + 30 * 60 * 1000).all();
@@ -30,8 +30,13 @@ async function processScheduledYouTubeJobs(env) {
 
   for (const job of due.results) {
     try {
-      const object = await env.VIDEO_BUCKET.get(job.object_key);
-      if (!object) throw new Error("Video object missing from R2");
+      if (!job.drive_file_id) throw new Error("Google Drive video file ID missing");
+      const driveFile = await fetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(job.drive_file_id) + "?alt=media", {
+        headers: { Authorization: "Bearer " + tokenData.access_token }
+      });
+      if (!driveFile.ok || !driveFile.body) throw new Error("Google Drive download failed: HTTP " + driveFile.status);
+      const contentLength = driveFile.headers.get("Content-Length");
+      const contentType = driveFile.headers.get("Content-Type") || "video/webm";
       const metadata = {
         snippet: {
           title: job.title,
@@ -45,14 +50,15 @@ async function processScheduledYouTubeJobs(env) {
           publishAt: new Date(job.publish_at).toISOString()
         }
       };
+      const uploadHeaders = {
+        Authorization: "Bearer " + tokenData.access_token,
+        "Content-Type": "application/json; charset=UTF-8",
+        "X-Upload-Content-Type": contentType
+      };
+      if (contentLength) uploadHeaders["X-Upload-Content-Length"] = contentLength;
       const start = await fetch("https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status", {
         method: "POST",
-        headers: {
-          Authorization: "Bearer " + tokenData.access_token,
-          "Content-Type": "application/json; charset=UTF-8",
-          "X-Upload-Content-Length": String(object.size),
-          "X-Upload-Content-Type": object.httpMetadata?.contentType || "video/mp4"
-        },
+        headers: uploadHeaders,
         body: JSON.stringify(metadata)
       });
       if (!start.ok) throw new Error("YouTube upload session failed: HTTP " + start.status + " " + (await start.text()).slice(0, 300));
@@ -60,14 +66,17 @@ async function processScheduledYouTubeJobs(env) {
       if (!uploadUrl) throw new Error("YouTube resumable upload URL missing");
       const uploaded = await fetch(uploadUrl, {
         method: "PUT",
-        headers: { "Content-Type": object.httpMetadata?.contentType || "video/mp4" },
-        body: object.body
+        headers: { "Content-Type": contentType },
+        body: driveFile.body
       });
       const response = await uploaded.json().catch(() => ({}));
       if (!uploaded.ok || !response.id) throw new Error(response.error?.message || "YouTube upload failed: HTTP " + uploaded.status);
       await env.DB.prepare("UPDATE video_jobs SET status = 'scheduled_on_youtube', youtube_video_id = ?, uploaded_at = ?, last_error = NULL WHERE id = ?")
         .bind(response.id, Date.now(), job.id).run();
-      await env.VIDEO_BUCKET.delete(job.object_key);
+      await fetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(job.drive_file_id), {
+        method: "DELETE",
+        headers: { Authorization: "Bearer " + tokenData.access_token }
+      });
     } catch (error) {
       await env.DB.prepare("UPDATE video_jobs SET status = 'error', last_error = ? WHERE id = ?")
         .bind(String(error.message || error).slice(0, 1000), job.id).run();
@@ -452,14 +461,14 @@ export default {
     if (url.pathname.startsWith("/api/automation/") || url.pathname === "/api/youtube/oauth-url" || url.pathname === "/api/youtube/status") {
       const auth = request.headers.get("Authorization") || "";
       if (!env.AUTOMATION_API_TOKEN || auth !== "Bearer " + env.AUTOMATION_API_TOKEN) return Response.json({ error: "Unauthorized" }, { status: 401, headers });
-      if (!env.DB || !env.VIDEO_BUCKET) return Response.json({ error: "D1 binding DB and R2 binding VIDEO_BUCKET are required" }, { status: 503, headers });
+      if (!env.DB) return Response.json({ error: "D1 binding DB is required" }, { status: 503, headers });
       try {
         if (url.pathname === "/api/youtube/oauth-url" && request.method === "POST") {
           if (!env.YOUTUBE_CLIENT_ID || !env.YOUTUBE_REDIRECT_URI) return Response.json({ error: "YouTube OAuth configuration is incomplete" }, { status: 503, headers });
           const state = crypto.randomUUID();
           await env.DB.prepare("INSERT INTO oauth_states (state, created_at) VALUES (?, ?)").bind(state, Date.now()).run();
           const oauth = new URL("https://accounts.google.com/o/oauth2/v2/auth");
-          oauth.search = new URLSearchParams({ client_id: env.YOUTUBE_CLIENT_ID, redirect_uri: env.YOUTUBE_REDIRECT_URI, response_type: "code", scope: "https://www.googleapis.com/auth/youtube.upload", access_type: "offline", prompt: "consent", state }).toString();
+          oauth.search = new URLSearchParams({ client_id: env.YOUTUBE_CLIENT_ID, redirect_uri: env.YOUTUBE_REDIRECT_URI, response_type: "code", scope: "https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/drive.file", access_type: "offline", prompt: "consent", state }).toString();
           return Response.json({ authorization_url: oauth.toString() }, { headers });
         }
         if (url.pathname === "/api/youtube/status" && request.method === "GET") {
@@ -483,11 +492,40 @@ export default {
           const job = await env.DB.prepare("SELECT id, status FROM video_jobs WHERE id = ?").bind(id).first();
           const length = Number(request.headers.get("Content-Length") || 0);
           if (!job || job.status !== "awaiting_upload") return Response.json({ error: "Job not found or upload already received" }, { status: 404, headers });
-          if (!request.body || !length || length > 500 * 1024 * 1024) return Response.json({ error: "Video body required; maximum 500 MB" }, { status: 413, headers });
-          const objectKey = "scheduled-videos/" + id + ".mp4";
-          await env.VIDEO_BUCKET.put(objectKey, request.body, { httpMetadata: { contentType: request.headers.get("Content-Type") || "video/mp4" } });
-          await env.DB.prepare("UPDATE video_jobs SET object_key = ?, status = 'queued' WHERE id = ?").bind(objectKey, id).run();
-          return Response.json({ id, status: "queued" }, { headers });
+          if (!request.body || !length || length > 90 * 1024 * 1024) return Response.json({ error: "Video body required; maximum 90 MB on the free setup" }, { status: 413, headers });
+          const stored = await env.DB.prepare("SELECT value FROM secrets WHERE name = 'youtube_refresh_token'").first();
+          if (!stored?.value) return Response.json({ error: "Connect the YouTube channel first" }, { status: 409, headers });
+          const packed = Uint8Array.from(atob(stored.value), c => c.charCodeAt(0));
+          const keyBytes = Uint8Array.from(atob(env.TOKEN_ENCRYPTION_KEY), c => c.charCodeAt(0));
+          const key = await crypto.subtle.importKey("raw", keyBytes, "AES-GCM", false, ["decrypt"]);
+          const clear = await crypto.subtle.decrypt({ name: "AES-GCM", iv: packed.slice(0, 12) }, key, packed.slice(12));
+          const refreshToken = new TextDecoder().decode(clear);
+          const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
+            method: "POST",
+            headers: { "Content-Type": "application/x-www-form-urlencoded" },
+            body: new URLSearchParams({ client_id: env.YOUTUBE_CLIENT_ID, client_secret: env.YOUTUBE_CLIENT_SECRET, refresh_token: refreshToken, grant_type: "refresh_token" })
+          });
+          const tokenData = await tokenResponse.json();
+          if (!tokenResponse.ok || !tokenData.access_token) return Response.json({ error: "Google token refresh failed" }, { status: 502, headers });
+          const contentType = request.headers.get("Content-Type") || "video/webm";
+          const start = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,name", {
+            method: "POST",
+            headers: {
+              Authorization: "Bearer " + tokenData.access_token,
+              "Content-Type": "application/json; charset=UTF-8",
+              "X-Upload-Content-Type": contentType,
+              "X-Upload-Content-Length": String(length)
+            },
+            body: JSON.stringify({ name: "Ashvini-AI-Studio-" + id + ".webm", mimeType: contentType })
+          });
+          if (!start.ok) return Response.json({ error: "Google Drive upload session failed: HTTP " + start.status }, { status: 502, headers });
+          const uploadUrl = start.headers.get("Location");
+          if (!uploadUrl) return Response.json({ error: "Google Drive resumable upload URL missing" }, { status: 502, headers });
+          const driveUpload = await fetch(uploadUrl, { method: "PUT", headers: { "Content-Type": contentType }, body: request.body });
+          const driveData = await driveUpload.json().catch(() => ({}));
+          if (!driveUpload.ok || !driveData.id) return Response.json({ error: "Google Drive video upload failed: HTTP " + driveUpload.status }, { status: 502, headers });
+          await env.DB.prepare("UPDATE video_jobs SET drive_file_id = ?, status = 'queued' WHERE id = ?").bind(driveData.id, id).run();
+          return Response.json({ id, status: "queued", storage: "google_drive" }, { headers });
         }
         if (url.pathname === "/api/automation/jobs" && request.method === "GET") {
           const rows = await env.DB.prepare("SELECT id, title, publish_at, status, youtube_video_id, last_error FROM video_jobs ORDER BY created_at DESC LIMIT 50").all();
