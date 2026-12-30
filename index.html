@@ -113,14 +113,14 @@
             <p class="free-disclaimer">सीमा: यह Free Edition अभी वीडियो को Browser में render करता है, Cloud पर नहीं। Automatic YouTube upload/publish के लिए सुरक्षित OAuth और हमेशा चलने वाला backend चाहिए; वह इस चरण में सक्रिय नहीं है। वीडियो export के बाद YouTube Studio में अपलोड करें।</p>
           </div>
           <div class="tool-panel" id="panel-youtube">
-            <div class="free-studio-intro"><span class="beta-tag">YOUTUBE PUBLISHER · BETA</span><p>तैयार वीडियो को Cloudflare R2 में भेजें। Cloud Cron तय समय पर उसे YouTube पर Schedule करेगा। पहले Cloudflare backend और Google OAuth configure करें।</p></div>
+            <div class="free-studio-intro"><span class="beta-tag">YOUTUBE PUBLISHER · BETA</span><p>तैयार वीडियो को आपके Google Drive में सुरक्षित रखें। Cloud Cron तय समय पर उसे YouTube पर Schedule करेगा। Google Drive या भुगतान वाली storage की जरूरत नहीं।</p></div>
             <label for="yt-worker-url">Cloudflare Worker URL</label>
             <input id="yt-worker-url" class="free-input" type="url" value="https://ashvini-ai-backend.ashvinirajak10.workers.dev" placeholder="https://your-worker.workers.dev">
             <label for="yt-api-token">Automation API Token</label>
             <input id="yt-api-token" class="free-input" type="password" autocomplete="off" placeholder="Cloudflare Worker secret token">
             <p class="inline-note">Worker URL और API Token केवल इस खुले browser session में इस्तेमाल होंगे; इन्हें वेबसाइट में save नहीं किया जाएगा। Google OAuth अब सुरक्षित Cloudflare backend के जरिए होगा।</p>
             <button class="secondary-btn" id="yt-connect" type="button">Connect YouTube / Google अनुमति दें</button>
-            <label for="yt-video-file">तैयार वीडियो फ़ाइल चुनें</label>
+            <label for="yt-video-file">तैयार वीडियो फ़ाइल चुनें (अधिकतम 90 MB)</label>
             <input id="yt-video-file" class="free-file" type="file" accept="video/*">
             <label for="yt-title">YouTube Title</label>
             <input id="yt-title" class="free-input" maxlength="100" placeholder="वीडियो का शीर्षक">
@@ -132,7 +132,7 @@
               <div class="field-group"><label for="yt-privacy">Upload visibility</label><select id="yt-privacy"><option value="private">Private</option><option value="unlisted">Unlisted</option><option value="public">Public</option></select></div>
               <div class="field-group"><label for="yt-publish-at">Schedule publish time (optional)</label><input id="yt-publish-at" class="free-input" type="datetime-local"></div>
             </div>
-            <button class="primary-btn" id="yt-upload" type="button">Cloud Upload / Schedule</button>
+            <button class="primary-btn" id="yt-upload" type="button">Google Drive पर भेजें / Schedule</button>
             <button class="secondary-btn" id="yt-refresh-jobs" type="button">Refresh Cloud Queue</button>
             <div id="yt-jobs" class="inline-note" aria-live="polite"></div>
             <p class="inline-note" id="yt-status" role="status" aria-live="polite"></p>

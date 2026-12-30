@@ -15,6 +15,7 @@ CREATE TABLE IF NOT EXISTS video_jobs (
   publish_at INTEGER NOT NULL,
   status TEXT NOT NULL,
   object_key TEXT,
+  drive_file_id TEXT,
   youtube_video_id TEXT,
   created_at INTEGER NOT NULL,
   uploaded_at INTEGER,

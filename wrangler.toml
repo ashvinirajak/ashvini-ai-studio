@@ -8,9 +8,6 @@ crons = ["*/5 * * * *"]
 [[d1_databases]]
 binding = "DB"
 database_name = "ashvini-ai-studio"
-database_id = "REPLACE_WITH_D1_DATABASE_ID"
+database_id = "c2eeda62-8747-4c65-a20d-fbc72ed06a77"
 migrations_dir = "migrations"
 
-[[r2_buckets]]
-binding = "VIDEO_BUCKET"
-bucket_name = "ashvini-ai-studio-videos"

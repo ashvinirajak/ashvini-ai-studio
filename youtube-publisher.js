@@ -84,7 +84,7 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ title, description: $("yt-description").value, tags: $("yt-tags").value.split(",").map(x => x.trim()).filter(Boolean), publish_at: publishAt.toISOString() })
       });
-      say("वीडियो Cloudflare R2 पर भेजा जा रहा है…");
+      say("वीडियो आपके Google Drive पर भेजा जा रहा है…");
       const response = await fetch(c.worker + job.upload_path, {
         method: "PUT",
         headers: { Authorization: "Bearer " + c.token, "Content-Type": file.type || "video/mp4" },
